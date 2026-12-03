@@ -499,10 +499,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
 
 def normalizar_texto(texto):
-    return re.sub(r"\\s+", " ", (texto or "").strip().lower())
+    """Normaliza espaços e capitalização do nome do produto para deduplicação."""
+    return re.sub(r"\s+", " ", (texto or "").strip().lower())
 
 
 def deduplicar_produtos_pagina(produtos, numero_pagina):
+    """Remove produtos duplicados na mesma página mantendo a maior área de hotspot."""
     agrupados = {}
     ordem = []
     for prod in produtos or []:
@@ -523,13 +525,14 @@ def deduplicar_produtos_pagina(produtos, numero_pagina):
 
 
 def resolver_url_fonte(url_cli=None):
+    """Resolve a URL de origem do catálogo via CLI, variável de ambiente ou arquivo."""
     if url_cli and url_cli.strip():
-        Path("fonte_catalogo.txt").write_text(url_cli.strip() + "\\n", encoding="utf-8")
+        Path("fonte_catalogo.txt").write_text(url_cli.strip() + "\n", encoding="utf-8")
         return url_cli.strip()
 
     url_env = os.environ.get("CATALOGO_URL", "").strip()
     if url_env:
-        Path("fonte_catalogo.txt").write_text(url_env + "\\n", encoding="utf-8")
+        Path("fonte_catalogo.txt").write_text(url_env + "\n", encoding="utf-8")
         return url_env
 
     arq_fonte = Path("fonte_catalogo.txt")
@@ -541,23 +544,65 @@ def resolver_url_fonte(url_cli=None):
     return URL_PADRAO
 
 
+def extrair_static_settings(html, headers, url_base):
+    """Extrai o JSON de window.staticSettings da página ou de um eventual iframe iPaper."""
+    padroes = [
+        r"window\.staticSettings\s*=\s*(\{.+?\})\s*;",
+        r"(?:var|let|const)\s+staticSettings\s*=\s*(\{.+?\})\s*;",
+    ]
+
+    for padrao in padroes:
+        match = re.search(padrao, html, re.DOTALL)
+        if match:
+            return json.loads(match.group(1))
+
+    # Fallback caso a URL da Cacau Show carregue o iPaper via iframe
+    iframe_match = re.search(r'<iframe[^>]+src=["\']([^"\']+)["\']', html, re.IGNORECASE)
+    if iframe_match:
+        iframe_url = iframe_match.group(1).strip()
+        if iframe_url.startswith("//"):
+            iframe_url = "https:" + iframe_url
+        elif iframe_url.startswith("/"):
+            from urllib.parse import urljoin
+            iframe_url = urljoin(url_base, iframe_url)
+
+        print(f"[*] Verificando iframe incorporado: {iframe_url}")
+        resp_iframe = requests.get(iframe_url, headers=headers, timeout=30)
+        resp_iframe.raise_for_status()
+        for padrao in padroes:
+            match = re.search(padrao, resp_iframe.text, re.DOTALL)
+            if match:
+                return json.loads(match.group(1))
+
+    return None
+
+
 def main():
+    """Executa o download do catálogo oficial e gera catalogo.html e dados_catalogo.json."""
     parser = argparse.ArgumentParser(description="Gera catalogo.html e dados_catalogo.json a partir da fonte oficial.")
     parser.add_argument("--url", help="URL do catálogo oficial da Cacau Show", default=None)
     args = parser.parse_args()
 
     catalogo_url = resolver_url_fonte(args.url)
-    headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7",
+    }
 
     print(f"[*] Baixando catálogo de: {catalogo_url}")
     resp = requests.get(catalogo_url, headers=headers, timeout=30)
     resp.raise_for_status()
 
-    match = re.search(r"window\\.staticSettings\\s*=\\s*(\\{.+?\\});", resp.text, re.DOTALL)
-    if not match:
-        raise RuntimeError("Estrutura staticSettings não encontrada na página informada.")
+    settings = extrair_static_settings(resp.text, headers, resp.url)
+    if not settings:
+        titulo_match = re.search(r"<title>(.*?)</title>", resp.text, re.IGNORECASE | re.DOTALL)
+        titulo = titulo_match.group(1).strip() if titulo_match else "Sem título"
+        raise RuntimeError(
+            f"Estrutura staticSettings não encontrada na página informada. "
+            f"(HTTP {resp.status_code} | URL final: {resp.url} | Título: {titulo})"
+        )
 
-    settings = json.loads(match.group(1))
     paper_aws = settings.get("aws", {}).get("url", "")
     policy = settings.get("aws", {}).get("policy", "")
     total_paginas = len(settings.get("pages", []))
@@ -575,7 +620,7 @@ def main():
                     preco = item.get("price") or 0.0
                     pagina = item.get("pageIndex", 0) + 1 if "pageIndex" in item else item.get("pagenumber", 1)
 
-                    if nome and preco:
+                    if nome and preco and pagina in produtos_por_pagina:
                         produtos_por_pagina[pagina].append({
                             "id": str(item.get("productId") or item.get("id")),
                             "nome": nome.strip(),
