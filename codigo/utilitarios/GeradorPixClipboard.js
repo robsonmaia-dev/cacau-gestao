@@ -102,4 +102,17 @@ export class GeradorPixClipboard {
             })
         ]);
     }
+
+    static async copiarImagemQrCode(dataUrl) {
+        if (!navigator.clipboard || !window.ClipboardItem) {
+            throw new Error("Seu navegador não suporta copiar imagens diretamente.");
+        }
+        const resposta = await fetch(dataUrl);
+        const blob = await resposta.blob();
+        await navigator.clipboard.write([
+            new ClipboardItem({
+                [blob.type || 'image/png']: blob
+            })
+        ]);
+    }
 }

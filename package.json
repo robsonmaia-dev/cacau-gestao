@@ -1,0 +1,9 @@
+{
+  "name": "cacau-gestao",
+  "version": "26.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test testes/*.test.mjs"
+  }
+}
