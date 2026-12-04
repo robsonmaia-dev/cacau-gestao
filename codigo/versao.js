@@ -1,1 +1,1 @@
-export const VERSAO_APP = '26.1.0';
+export const VERSAO_APP = '26.2.0';

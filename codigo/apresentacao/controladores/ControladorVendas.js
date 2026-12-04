@@ -452,11 +452,32 @@ export class ControladorVendas {
                 return;
             }
 
-            const filtrados = this.produtos.filter(p => {
-                const bateuNome = normalizar(p.nome).includes(termo);
-                const bateuCategoria = normalizar(p.categoria).includes(termo);
-                return bateuNome || bateuCategoria;
-            }).slice(0, 8);
+            const pontuarProduto = (p) => {
+                const nomeNorm = normalizar(p.nome);
+                const catNorm = normalizar(p.categoria);
+                const estoque = typeof p.obterEstoqueTotal === 'function' ? p.obterEstoqueTotal() : 0;
+                let pontos = 0;
+
+                if (nomeNorm.startsWith(termo)) pontos += 100;
+                else if (nomeNorm.includes(termo)) pontos += 60;
+
+                if (catNorm.startsWith(termo)) pontos += 40;
+                else if (catNorm.includes(termo)) pontos += 20;
+
+                if (pontos === 0) return -1;
+                if (estoque > 0) pontos += 10;
+                return pontos;
+            };
+
+            const filtrados = this.produtos
+                .map(p => ({ prod: p, pontos: pontuarProduto(p) }))
+                .filter(x => x.pontos > 0)
+                .sort((a, b) => {
+                    if (b.pontos !== a.pontos) return b.pontos - a.pontos;
+                    return a.prod.nome.localeCompare(b.prod.nome);
+                })
+                .slice(0, 30)
+                .map(x => x.prod);
 
             if (filtrados.length === 0) {
                 divSugestoesProdutos.innerHTML = '<div style="padding: 10px; font-size: 0.8rem; color: #888;">Nenhum chocolate encontrado.</div>';

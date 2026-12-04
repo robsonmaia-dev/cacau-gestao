@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Proposta Comercial - Cacau Show</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        :root {
+            --cor-primaria: #2C1810;
+            --cor-secundaria: #C59B27;
+            --cor-fundo: #F8F5F2;
+            --cor-superficie: #FFFFFF;
+            --cor-borda: #E6DDD5;
+            --cor-texto: #1F1916;
+            --cor-suave: #736760;
+            --cor-sucesso: #25D366;
+            --cor-perigo: #C62828;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Poppins', sans-serif; }
+        body { background-color: var(--cor-fundo); color: var(--cor-texto); line-height: 1.5; padding: 16px; min-height: 100vh; display: flex; flex-direction: column; align-items: center; }
+
+        .container-proposta { width: 100%; max-width: 620px; background: var(--cor-superficie); border-radius: 16px; border: 1.5px solid var(--cor-borda); box-shadow: 0 10px 30px rgba(44, 24, 16, 0.08); overflow: hidden; }
+
+        .cabecalho-proposta { background: linear-gradient(135deg, #2C1810 0%, #3D1F14 100%); color: #FFF; padding: 22px 20px; border-bottom: 3px solid var(--cor-secundaria); }
+        .marca-box { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+        .logo-txt { font-size: 1.15rem; font-weight: 900; letter-spacing: 1px; color: #F3E5AB; }
+        .badge-status { font-size: 0.7rem; font-weight: 800; padding: 4px 10px; border-radius: 20px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .status-valido { background: rgba(39, 174, 96, 0.2); color: #2ecc71; border: 1px solid rgba(46, 204, 113, 0.4); }
+        .status-expirado { background: rgba(231, 76, 60, 0.2); color: #e74c3c; border: 1px solid rgba(231, 76, 60, 0.4); }
+
+        .titulo-proposta { font-size: 1.25rem; font-weight: 800; margin-bottom: 2px; }
+        .subtitulo-proposta { font-size: 0.8rem; color: #E6DDD5; opacity: 0.9; }
+
+        .corpo-proposta { padding: 20px; }
+
+        .card-aviso-validade { background: #FAF6EF; border: 1px solid #E0D2BE; border-left: 4px solid var(--cor-secundaria); border-radius: 8px; padding: 10px 14px; font-size: 0.8rem; color: var(--cor-primaria); margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; }
+
+        .tabela-itens { width: 100%; border-collapse: collapse; margin-bottom: 18px; }
+        .tabela-itens th { background: #FAF7F5; color: var(--cor-primaria); font-size: 0.72rem; text-transform: uppercase; font-weight: 800; padding: 10px 8px; border-bottom: 2px solid var(--cor-borda); text-align: left; }
+        .tabela-itens td { padding: 12px 8px; border-bottom: 1px solid var(--cor-borda); font-size: 0.85rem; vertical-align: middle; }
+        .item-nome { font-weight: 700; color: var(--cor-primaria); }
+        .item-unit { font-size: 0.72rem; color: var(--cor-suave); }
+
+        .resumo-financeiro { background: #FAF7F5; border-radius: 12px; padding: 14px 16px; margin-bottom: 20px; border: 1px solid var(--cor-borda); }
+        .linha-resumo { display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 6px; }
+        .linha-resumo.destaque { font-size: 1.25rem; font-weight: 900; color: var(--cor-primaria); border-top: 1px dashed var(--cor-borda); padding-top: 8px; margin-top: 6px; }
+        .desconto-texto { color: #2E7D32; font-weight: 700; }
+
+        .box-obs { background: #FFFDF9; border: 1px dashed var(--cor-secundaria); border-radius: 8px; padding: 10px 14px; font-size: 0.78rem; color: var(--cor-suave); margin-bottom: 20px; }
+
+        .btn-whatsapp-cta { display: flex; align-items: center; justify-content: center; gap: 10px; background: #25D366; color: #FFF; text-decoration: none; padding: 14px 20px; border-radius: 12px; font-weight: 800; font-size: 1rem; box-shadow: 0 4px 16px rgba(37, 211, 102, 0.35); transition: transform 0.15s ease, filter 0.15s ease; text-align: center; }
+        .btn-whatsapp-cta:hover { filter: brightness(1.05); }
+        .btn-whatsapp-cta:active { transform: scale(0.98); }
+
+        .rodape-proposta { text-align: center; font-size: 0.72rem; color: var(--cor-suave); margin-top: 20px; padding: 0 10px; }
+
+        .tela-carregando { text-align: center; padding: 60px 20px; }
+        .spinner { width: 36px; height: 36px; border: 3px solid #E6DDD5; border-top-color: var(--cor-secundaria); border-radius: 50%; animation: girar 0.8s linear infinite; margin: 0 auto 14px auto; }
+        @keyframes girar { to { transform: rotate(360deg); } }
+
+        @media print {
+            body { background: #FFF !important; padding: 0 !important; }
+            .container-proposta { border: none !important; box-shadow: none !important; max-width: 100% !important; }
+            .btn-whatsapp-cta { display: none !important; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container-proposta" id="container-app">
+        <div class="tela-carregando">
+            <div class="spinner"></div>
+            <p style="font-size: 0.85rem; color: var(--cor-suave);">Carregando proposta comercial...</p>
+        </div>
+    </div>
+
+    <div class="rodape-proposta">
+        Cacau Gestão • Proposta Comercial Oficial
+    </div>
+
+    <script>
+        const SUPABASE_URL = "https://bvqyiccynvgndugxayzh.supabase.co";
+        const SUPABASE_KEY = "sb_publishable_31sF_uP_iTuYo3XRHnfqEA_bFQrg3XB";
+
+        function formatarMoeda(val) {
+            return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(val || 0));
+        }
+
+        function formatarData(dataStr) {
+            if (!dataStr) return '';
+            const [ano, mes, dia] = dataStr.slice(0, 10).split('-');
+            return `${dia}/${mes}/${ano}`;
+        }
+
+        async function carregarProposta() {
+            const container = document.getElementById('container-app');
+            const urlParams = new URLSearchParams(window.location.search);
+            const orcamentoId = urlParams.get('id');
+
+            if (!orcamentoId) {
+                container.innerHTML = `
+                    <div style="padding: 40px 20px; text-align: center;">
+                        <h3 style="color: var(--cor-perigo); margin-bottom: 8px;">Proposta não encontrada</h3>
+                        <p style="font-size: 0.85rem; color: var(--cor-suave);">O link informado está incompleto ou inválido.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            try {
+                const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+                const { data: orc, error } = await supabase
+                    .from('orcamentos')
+                    .select('*')
+                    .eq('id', orcamentoId)
+                    .single();
+
+                if (error || !orc) throw new Error("Proposta não localizada na base de dados.");
+
+                const hoje = new Date().toISOString().slice(0, 10);
+                const expirado = orc.valido_ate && orc.valido_ate < hoje;
+
+                const itens = Array.isArray(orc.itens) ? orc.itens : [];
+                const whatsVendedor = (orc.whatsapp_vendedor || '5541984051401').replace(/\D/g, '');
+
+                const nomeCliente = (orc.cliente_nome || '').trim();
+                const primeiroNome = nomeCliente.split(' ')[0] || '';
+
+                // Monta mensagem do WhatsApp pré-formatada para o cliente fechar em 1 clique
+                const ENTER = String.fromCharCode(10);
+                let msgWhats = `*Olá! Gostaria de confirmar o pedido da Proposta nº ${orc.numero || ''}*${ENTER}${ENTER}`;
+                if (nomeCliente) msgWhats += `*Cliente:* ${nomeCliente}${ENTER}`;
+                msgWhats += `*Itens confirmados:*${ENTER}`;
+
+                itens.forEach(it => {
+                    const sub = Number(it.quantidade) * Number(it.precoVenda);
+                    msgWhats += `• ${it.quantidade}x ${it.nome} — ${formatarMoeda(sub)}${ENTER}`;
+                });
+
+                if (Number(orc.desconto) > 0) {
+                    msgWhats += `Desconto aplicado: - ${formatarMoeda(orc.desconto)}${ENTER}`;
+                }
+                msgWhats += `${ENTER}*Total do Pedido: ${formatarMoeda(orc.total)}*${ENTER}${ENTER}`;
+                msgWhats += `Como combinamos a entrega e a forma de pagamento? 🙌`;
+
+                const linkWhatsApp = `https://wa.me/${whatsVendedor}?text=${encodeURIComponent(msgWhats)}`;
+
+                container.innerHTML = `
+                    <div class="cabecalho-proposta">
+                        <div class="marca-box">
+                            <span class="logo-txt">🍫 CACAU SHOW</span>
+                            <span class="badge-status ${expirado ? 'status-expirado' : 'status-valido'}">
+                                ${expirado ? 'Proposta Expirada' : 'Proposta Válida'}
+                            </span>
+                        </div>
+                        <div class="titulo-proposta">
+                            ${nomeCliente ? `Proposta para ${nomeCliente}` : 'Proposta Comercial Especial'}
+                        </div>
+                        <div class="subtitulo-proposta">
+                            Cotação nº ${orc.numero || '1'} • Emitida em ${formatarData(orc.criado_em)}
+                        </div>
+                    </div>
+
+                    <div class="corpo-proposta">
+                        ${orc.valido_ate ? `
+                            <div class="card-aviso-validade" style="${expirado ? 'border-left-color: var(--cor-perigo); background: #FFF5F5;' : ''}">
+                                <span>${expirado ? '⚠️ <strong>Atenção:</strong> As condições desta proposta expiraram em' : '⏳ <strong>Validade:</strong> Proposta e valores garantidos até'} <strong>${formatarData(orc.valido_ate)}</strong></span>
+                                <span style="font-size: 0.72rem; opacity: 0.8;">Sujeito a virada de catálogo</span>
+                            </div>
+                        ` : ''}
+
+                        <table class="tabela-itens">
+                            <thead>
+                                <tr>
+                                    <th>Chocolate / Item</th>
+                                    <th style="text-align: center; width: 50px;">Qtd</th>
+                                    <th style="text-align: right; width: 90px;">Subtotal</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${itens.map(it => `
+                                    <tr>
+                                        <td>
+                                            <div class="item-nome">${it.nome}</div>
+                                            <div class="item-unit">${formatarMoeda(it.precoVenda)} un</div>
+                                        </td>
+                                        <td style="text-align: center; font-weight: 700;">${it.quantidade}</td>
+                                        <td style="text-align: right; font-weight: 800; color: var(--cor-primaria);">
+                                            ${formatarMoeda(Number(it.quantidade) * Number(it.precoVenda))}
+                                        </td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+
+                        <div class="resumo-financeiro">
+                            <div class="linha-resumo">
+                                <span style="color: var(--cor-suave);">Subtotal dos chocolates:</span>
+                                <strong>${formatarMoeda(orc.subtotal)}</strong>
+                            </div>
+                            ${Number(orc.desconto) > 0 ? `
+                                <div class="linha-resumo desconto-texto">
+                                    <span>Economia especial aplicada:</span>
+                                    <span>- ${formatarMoeda(orc.desconto)}</span>
+                                </div>
+                            ` : ''}
+                            <div class="linha-resumo destaque">
+                                <span>Total da Proposta:</span>
+                                <span>${formatarMoeda(orc.total)}</span>
+                            </div>
+                        </div>
+
+                        ${orc.observacoes ? `
+                            <div class="box-obs">
+                                <strong>Condições &amp; Observações:</strong><br>
+                                ${orc.observacoes}
+                            </div>
+                        ` : ''}
+
+                        ${expirado ? `
+                            <a href="${linkWhatsApp}" target="_blank" class="btn-whatsapp-cta" style="background: #2C1810;">
+                                🔄 Solicitar Atualização da Proposta
+                            </a>
+                        ` : `
+                            <a href="${linkWhatsApp}" target="_blank" class="btn-whatsapp-cta">
+                                📲 Confirmar Pedido no WhatsApp
+                            </a>
+                        `}
+
+                        <div style="text-align: center; margin-top: 12px;">
+                            <button onclick="window.print()" style="background: none; border: none; font-size: 0.75rem; color: var(--cor-suave); text-decoration: underline; cursor: pointer;">
+                                🖨️ Imprimir / Salvar em PDF
+                            </button>
+                        </div>
+                    </div>
+                `;
+            } catch (err) {
+                container.innerHTML = `
+                    <div style="padding: 40px 20px; text-align: center;">
+                        <h3 style="color: var(--cor-perigo); margin-bottom: 8px;">Erro ao carregar</h3>
+                        <p style="font-size: 0.85rem; color: var(--cor-suave);">${err.message}</p>
+                    </div>
+                `;
+            }
+        }
+
+        window.onload = carregarProposta;
+    </script>
+</body>
+</html>

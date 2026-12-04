@@ -6,6 +6,7 @@ import { RepositorioClientes } from './repositorios/RepositorioClientes.js';
 import { RepositorioVendas } from './repositorios/RepositorioVendas.js';
 import { RepositorioPerdas } from './repositorios/RepositorioPerdas.js';
 import { RepositorioConfiguracoes } from './repositorios/RepositorioConfiguracoes.js';
+import { RepositorioOrcamentos } from './repositorios/RepositorioOrcamentos.js';
 
 import { ComprarEstoque } from './casos-de-uso/ComprarEstoque.js';
 import { RegistrarVenda } from './casos-de-uso/RegistrarVenda.js';
@@ -29,6 +30,7 @@ import { ControladorCobranca } from './apresentacao/controladores/ControladorCob
 import { ControladorRelatorios } from './apresentacao/controladores/ControladorRelatorios.js';
 import { ControladorGestao } from './apresentacao/controladores/ControladorGestao.js';
 import { ControladorCatalogo } from './apresentacao/controladores/ControladorCatalogo.js';
+import { ControladorSimulador } from './apresentacao/controladores/ControladorSimulador.js';
 import { ControladorTabelas } from './apresentacao/controladores/ControladorTabelas.js';
 
 async function purgarCacheDoNavegador() {
@@ -105,6 +107,7 @@ async function inicializarSistemaCompleto() {
         const repoVendas = new RepositorioVendas();
         const repoPerdas = new RepositorioPerdas();
         const repoConfiguracoes = new RepositorioConfiguracoes();
+        const repoOrcamentos = new RepositorioOrcamentos();
 
         const ucComprarEstoque = new ComprarEstoque(repoProdutos);
         const ucRegistrarVenda = new RegistrarVenda(repoProdutos, repoClientes, repoVendas);
@@ -129,6 +132,7 @@ async function inicializarSistemaCompleto() {
         let ctrlRelatorios = null;
         let ctrlGestao = null;
         let ctrlTabelas = null;
+        let ctrlSimulador = null;
 
         const navegarParaAba = async (idAba) => {
             trocarAbaAtiva(idAba);
@@ -142,6 +146,7 @@ async function inicializarSistemaCompleto() {
             if (idAba === 'aba-gestao') await ctrlGestao.atualizarTela();
             if (idAba === 'aba-catalogo') await ctrlCatalogo.atualizarTela();
             if (idAba === 'aba-tabelas') await ctrlTabelas.atualizarTela();
+            if (idAba === 'aba-simulador') await ctrlSimulador.atualizarTela();
         };
 
         const atualizarTudo = async () => {
@@ -188,9 +193,17 @@ async function inicializarSistemaCompleto() {
         await ctrlCobranca.inicializar();
         await ctrlRelatorios.inicializar();
         ctrlTabelas = new ControladorTabelas(repoProdutos, repoConfiguracoes);
+        ctrlSimulador = new ControladorSimulador(repoProdutos, repoClientes, repoConfiguracoes, repoOrcamentos);
 
         await ctrlGestao.inicializar();
         await ctrlTabelas.inicializar();
+        await ctrlSimulador.inicializar();
+
+        // Purga automática em segundo plano de orçamentos expirados há mais de 30 dias
+        setTimeout(() => {
+            repoOrcamentos.purgarExpirados(30);
+        }, 3000);
+
 
         configurarNavegacaoHibrida(async (idAba) => {
             await navegarParaAba(idAba);
