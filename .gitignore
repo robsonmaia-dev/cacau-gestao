@@ -1,0 +1,6 @@
+.env
+.env.*
+!.env.example
+*.sql
+aplicar_testes_prioritarios.py
+configurar_infra_testes.py

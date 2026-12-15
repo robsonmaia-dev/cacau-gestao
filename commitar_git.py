@@ -1,9 +1,9 @@
+from pathlib import Path
 import subprocess
 import sys
 
 
 def executar(comando, usar_shell=True):
-    """Executa um comando no terminal e retorna a saída padrão ou None em caso de erro."""
     try:
         res = subprocess.run(
             comando,
@@ -24,17 +24,43 @@ def executar(comando, usar_shell=True):
         return None
 
 
+def rodar_testes_locais():
+    arquivos_teste = sorted(str(p) for p in Path("testes").glob("*.test.mjs"))
+    if not arquivos_teste:
+        return True
+
+    print("[*] Rodando testes unitarios antes do commit...")
+    try:
+        res = subprocess.run(
+            ["node", "--test", *arquivos_teste],
+            check=False,
+            text=True,
+            encoding="utf-8",
+            errors="replace"
+        )
+        if res.returncode != 0:
+            print("\n[✘] Testes falharam! Commit e push bloqueados para proteger o repositorio.")
+            return False
+        print("[✔] Todos os testes passaram!\n")
+        return True
+    except FileNotFoundError:
+        print("[!] Node.js nao encontrado neste computador; os testes serao validados no GitHub Actions.\n")
+        return True
+
+
 def main():
-    """Adiciona alterações do projeto, registra o commit e envia para o repositório remoto."""
-    print("=== COMMIT AUTOMÁTICO: CACAU GESTÃO ===\n")
+    print("=== COMMIT AUTOMATICO: CACAU GESTAO ===\n")
 
     if executar("git rev-parse --is-inside-work-tree") != "true":
-        print("[✘] Este diretório não é um repositório Git válido.")
+        print("[✘] Este diretorio nao e um repositorio Git valido.")
+        sys.exit(1)
+
+    if not rodar_testes_locais():
         sys.exit(1)
 
     status = executar("git status --porcelain")
     if not status:
-        print("[!] Nenhuma alteração pendente para commitar.")
+        print("[!] Nenhuma alteracao pendente para commitar.")
         sys.exit(0)
 
     print("[*] Arquivos modificados/detectados:")
@@ -45,50 +71,51 @@ def main():
     caminhos_para_adicionar = [
         "index.html",
         "catalogo.html",
+        "orcamento.html",
         "dados_catalogo.json",
         "fonte_catalogo.txt",
+        "package.json",
+        ".gitignore",
+        ".env.example",
+        ".github/",
         "codigo/",
         "estilos/",
+        "testes/",
         "*.py",
     ]
     for caminho in caminhos_para_adicionar:
-        executar(["git", "add", "--", caminho], usar_shell=False)
+        if Path(caminho.rstrip("/")).exists() or "*" in caminho:
+            executar(["git", "add", "--", caminho], usar_shell=False)
 
-    # Verifica se há realmente algo preparado após o git add
     mudancas_palco = executar(["git", "diff", "--cached", "--name-only"], usar_shell=False)
     if not mudancas_palco:
-        print("[!] Nenhuma alteração selecionada foi adicionada ao palco.")
+        print("[!] Nenhuma alteracao selecionada foi adicionada ao palco.")
         sys.exit(0)
 
     if len(sys.argv) > 1 and " ".join(sys.argv[1:]).strip():
         mensagem_commit = " ".join(sys.argv[1:]).strip()
     else:
-        mensagem_commit = (
-            "fix: corrige escape de regex e adiciona fallback de iframe em gerar_catalogo.py\n\n"
-            "- Corrige barras invertidas duplicadas em regex e quebra de linha em fonte_catalogo.txt\n"
-            "- Adiciona headers de navegador e fallback para leitura de staticSettings via iframe\n"
-            "- Adiciona diagnostico detalhado (status HTTP, URL final e titulo) em caso de falha"
-        )
+        mensagem_commit = "chore: atualiza sistema e testes automatizados"
 
     print("[*] Gravando commit...")
     saida_commit = executar(["git", "commit", "-m", mensagem_commit], usar_shell=False)
 
     if saida_commit is None:
-        print("[!] Não foi possível gerar o commit.")
+        print("[!] Nao foi possivel gerar o commit.")
         sys.exit(1)
 
     print("[✔] Commit registrado com sucesso!")
     print(saida_commit)
 
-    print("\n[*] Enviando alterações para o GitHub (git push)...")
+    print("\n[*] Enviando alteracoes para o GitHub (git push)...")
     saida_push = executar(["git", "push"], usar_shell=False)
 
     if saida_push is not None:
         print("\n" + "=" * 55)
-        print("🚀 SUCESSO! Repositório perfeitamente sincronizado com o GitHub!")
+        print("SUCESSO! Repositorio sincronizado com o GitHub!")
         print("=" * 55)
     else:
-        print("\n[!] Falha no push automático. Se necessário, rode: git push")
+        print("\n[!] Falha no push automatico. Se necessario, rode: git push")
         sys.exit(1)
 
 

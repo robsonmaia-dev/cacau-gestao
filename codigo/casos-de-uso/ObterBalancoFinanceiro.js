@@ -14,7 +14,7 @@ export class ObterBalancoFinanceiro {
 
         let receitaBruta = 0;
         let custoMercadoriasVendidas = 0;
-        let totalRecebidoPix = 0;
+        let totalRecebidoPixNaHora = 0;
         let totalVendidoFiado = 0;
         let cmvPix = 0;
         let cmvFiado = 0;
@@ -27,10 +27,25 @@ export class ObterBalancoFinanceiro {
                 totalVendidoFiado += v.valorTotal;
                 cmvFiado += v.custoTotal;
             } else {
-                totalRecebidoPix += v.valorTotal;
+                totalRecebidoPixNaHora += v.valorTotal;
                 cmvPix += v.custoTotal;
             }
         });
+
+        const totalRecebidoAmortizacoes = clientes.reduce((somaCli, cli) => {
+            const somaPagamentos = (cli.historicoPagamentos || []).reduce(
+                (somaPag, pag) => somaPag + Number(pag.valor || 0),
+                0
+            );
+            return somaCli + somaPagamentos;
+        }, 0);
+
+        const valorAmortizadoFiado = Math.min(totalVendidoFiado, totalRecebidoAmortizacoes);
+        const proporcaoQuitadaFiado = totalVendidoFiado > 0
+            ? valorAmortizadoFiado / totalVendidoFiado
+            : 0;
+        const cmvFiadoQuitado = cmvFiado * proporcaoQuitadaFiado;
+        const totalRecebidoPix = totalRecebidoPixNaHora + totalRecebidoAmortizacoes;
 
         const lucroBruto = receitaBruta - custoMercadoriasVendidas;
         let prejuizoTotalPerdas = 0;
@@ -44,8 +59,11 @@ export class ObterBalancoFinanceiro {
         });
 
         const lucroLiquidoReal = lucroBruto - prejuizoTotalPerdas;
-        const lucroRealizadoPix = Math.max(0, totalRecebidoPix - cmvPix);
-        const lucroPendenteFiado = Math.max(0, totalVendidoFiado - cmvFiado);
+        const lucroRealizadoPix = Math.max(0, totalRecebidoPix - cmvPix - cmvFiadoQuitado);
+        const lucroPendenteFiado = Math.max(
+            0,
+            (totalVendidoFiado - valorAmortizadoFiado) - (cmvFiado - cmvFiadoQuitado)
+        );
         const totalAReceber = clientes.reduce((soma, c) => soma + c.saldoDevedor, 0);
 
         let capitalEstoqueParado = 0;
