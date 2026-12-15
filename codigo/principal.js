@@ -1,4 +1,5 @@
 import { AutenticacaoServico } from './repositorios/AutenticacaoServico.js';
+import { ModoHomologacao } from './apresentacao/componentes/ModoHomologacao.js';
 import { VERSAO_APP } from './versao.js';
 
 import { RepositorioProdutos } from './repositorios/RepositorioProdutos.js';
@@ -231,6 +232,7 @@ function atualizarBadgesVersao() {
 
 async function verificarSeguranca() {
     atualizarBadgesVersao();
+    ModoHomologacao.inicializarTela();
     const telaLogin = document.getElementById('tela-login-bloqueio');
     const appAutenticada = document.getElementById('aplicacao-autenticada');
     const formLogin = document.getElementById('form-login-seguro');
@@ -258,6 +260,7 @@ async function verificarSeguranca() {
                 await AutenticacaoServico.entrar(email, senha);
                 telaLogin.style.display = 'none';
                 appAutenticada.style.display = 'block';
+                ModoHomologacao.habilitarControlesAutenticados();
                 await inicializarSistemaCompleto();
             } catch (err) {
                 msgErro.innerText = "E-mail ou senha incorretos.";
@@ -269,6 +272,7 @@ async function verificarSeguranca() {
     } else {
         telaLogin.style.display = 'none';
         appAutenticada.style.display = 'block';
+        ModoHomologacao.habilitarControlesAutenticados();
         await inicializarSistemaCompleto();
     }
 }

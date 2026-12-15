@@ -278,8 +278,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     <script>
         let paginas = __PAGINAS_JSON__;
         let WHATSAPP = "__WHATSAPP_PADRAO__";
-        const SUPABASE_URL = "__SUPABASE_URL__";
-        const SUPABASE_KEY = "__SUPABASE_KEY__";
+                const _hmlAtivo = localStorage.getItem('cacau_ambiente_ativo') === 'HML';
+        const _hmlUrl = (localStorage.getItem('cacau_hml_url') || '').trim();
+        const _hmlKey = (localStorage.getItem('cacau_hml_key') || '').trim();
+        const _usarHml = _hmlAtivo && _hmlUrl && _hmlKey && !_hmlUrl.includes('bvqyiccynvgndugxayzh');
+        const SUPABASE_URL = _usarHml ? _hmlUrl : "__SUPABASE_URL__";
+        const SUPABASE_KEY = _usarHml ? _hmlKey : "__SUPABASE_KEY__";
 
         const cart = {};
         let pageFlip = null;

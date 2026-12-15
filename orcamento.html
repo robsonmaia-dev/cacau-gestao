@@ -81,8 +81,12 @@
     </div>
 
     <script>
-        const SUPABASE_URL = "https://bvqyiccynvgndugxayzh.supabase.co";
-        const SUPABASE_KEY = "sb_publishable_31sF_uP_iTuYo3XRHnfqEA_bFQrg3XB";
+                const _hmlAtivo = localStorage.getItem('cacau_ambiente_ativo') === 'HML';
+        const _hmlUrl = (localStorage.getItem('cacau_hml_url') || '').trim();
+        const _hmlKey = (localStorage.getItem('cacau_hml_key') || '').trim();
+        const _usarHml = _hmlAtivo && _hmlUrl && _hmlKey && !_hmlUrl.includes('bvqyiccynvgndugxayzh');
+        const SUPABASE_URL = _usarHml ? _hmlUrl : "https://bvqyiccynvgndugxayzh.supabase.co";
+        const SUPABASE_KEY = _usarHml ? _hmlKey : "sb_publishable_31sF_uP_iTuYo3XRHnfqEA_bFQrg3XB";
 
         function formatarMoeda(val) {
             return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(val || 0));

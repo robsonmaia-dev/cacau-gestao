@@ -4,3 +4,4 @@
 *.sql
 aplicar_testes_prioritarios.py
 configurar_infra_testes.py
+aplicar_modo_homologacao.py
