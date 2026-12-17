@@ -50,6 +50,13 @@ BEGIN
 END $$;
 """.strip()
 
+SQL_PERMISSOES_SUPABASE = """
+GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+GRANT ALL ON ALL TABLES IN SCHEMA public TO anon, authenticated, service_role;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated, service_role;
+GRANT ALL ON ALL ROUTINES IN SCHEMA public TO anon, authenticated, service_role;
+""".strip()
+
 
 def carregar_arquivo_env(caminho=".env"):
     arq = Path(caminho)
@@ -174,11 +181,21 @@ def main():
         str(ARQUIVO_BACKUP),
     ]
 
+    comando_permissoes = [
+        "psql",
+        uri_hml,
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-c",
+        SQL_PERMISSOES_SUPABASE,
+    ]
+
     try:
         executar_comando(comando_dump, "Extraindo schema public de Producao")
         sanitizar_dump(ARQUIVO_BACKUP)
         executar_comando(comando_limpar_hml, "Preparando schema public de Homologacao")
         executar_comando(comando_restore, "Aplicando copia no banco de Homologacao")
+        executar_comando(comando_permissoes, "Aplicando permissoes padrao do Supabase em Homologacao")
         print("\n=== Clonagem finalizada com sucesso! ===")
     finally:
         if ARQUIVO_BACKUP.exists():
