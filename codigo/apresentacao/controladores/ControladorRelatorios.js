@@ -1,4 +1,5 @@
 import { TelaRelatorios } from '../telas/TelaRelatorios.js';
+import { logSistema, CATEGORIAS_LOG } from '../../utilitarios/RegistradorLog.js';
 
 export class ControladorRelatorios {
     /**
@@ -58,11 +59,18 @@ export class ControladorRelatorios {
                     observacao: obs
                 });
 
+                await logSistema.info(CATEGORIAS_LOG.PERDA, 'REGISTRAR_PERDA', res.mensagem, {
+                    produtoId,
+                    quantidade: Number(quantidade),
+                    motivo,
+                    prejuizoTotal: res.prejuizoTotal
+                });
                 document.getElementById('modal-perda').classList.remove('aberto');
                 alert(`${res.mensagem}\nPrejuízo registrado: R$ ${res.prejuizoTotal.toFixed(2)}`);
                 await this.atualizarTela();
                 if (this.aoAtualizarDados) await this.aoAtualizarDados();
             } catch (erro) {
+                await logSistema.erro(CATEGORIAS_LOG.PERDA, 'REGISTRAR_PERDA', erro, { produtoId, quantidade, motivo });
                 alert(`Erro: ${erro.message}`);
             }
         });

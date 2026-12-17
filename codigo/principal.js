@@ -1,6 +1,16 @@
 import { AutenticacaoServico } from './repositorios/AutenticacaoServico.js';
 import { ModoHomologacao } from './apresentacao/componentes/ModoHomologacao.js';
 import { VERSAO_APP } from './versao.js';
+import { AMBIENTE_ATUAL, EH_HOMOLOGACAO } from './repositorios/ConfiguracaoBanco.js';
+import { RepositorioLogs, DestinoSupabaseLogs } from './repositorios/RepositorioLogs.js';
+import { ControladorLogs } from './apresentacao/controladores/ControladorLogs.js';
+import {
+    logSistema,
+    CATEGORIAS_LOG,
+    DestinoConsole,
+    DestinoLocalStorage,
+    detectarResumoAparelho
+} from './utilitarios/RegistradorLog.js';
 
 import { RepositorioProdutos } from './repositorios/RepositorioProdutos.js';
 import { RepositorioClientes } from './repositorios/RepositorioClientes.js';
@@ -99,6 +109,39 @@ function configurarNavegacaoHibrida(aoMudarAba) {
     });
 }
 
+let usuarioEmailSessao = 'nao-autenticado';
+const repoLogsSistema = new RepositorioLogs();
+
+function configurarLogsGlobais() {
+    logSistema.configurar({
+        registrarDebug: EH_HOMOLOGACAO,
+        obterContexto: () => ({
+            ambiente: AMBIENTE_ATUAL,
+            versaoApp: VERSAO_APP,
+            usuarioEmail: usuarioEmailSessao,
+            aparelho: detectarResumoAparelho()
+        }),
+        destinos: [
+            new DestinoConsole(),
+            new DestinoLocalStorage({ diasRetencao: 5 }),
+            new DestinoSupabaseLogs(repoLogsSistema)
+        ]
+    });
+
+    if (!window.__cacauLogsGlobaisAtivos) {
+        window.__cacauLogsGlobaisAtivos = true;
+        window.addEventListener('error', (evento) => {
+            logSistema.erro(CATEGORIAS_LOG.ERRO, 'ERRO_GLOBAL', evento.error || evento.message, {
+                arquivo: evento.filename,
+                linha: evento.lineno
+            });
+        });
+        window.addEventListener('unhandledrejection', (evento) => {
+            logSistema.erro(CATEGORIAS_LOG.ERRO, 'PROMISE_NAO_TRATADA', evento.reason || 'Promise rejeitada');
+        });
+    }
+}
+
 async function inicializarSistemaCompleto() {
     console.log("🍫 Usuário autenticado! Inicializando Cacau Gestão...");
 
@@ -134,6 +177,7 @@ async function inicializarSistemaCompleto() {
         let ctrlGestao = null;
         let ctrlTabelas = null;
         let ctrlSimulador = null;
+        let ctrlLogs = null;
 
         const navegarParaAba = async (idAba) => {
             trocarAbaAtiva(idAba);
@@ -148,6 +192,7 @@ async function inicializarSistemaCompleto() {
             if (idAba === 'aba-catalogo') await ctrlCatalogo.atualizarTela();
             if (idAba === 'aba-tabelas') await ctrlTabelas.atualizarTela();
             if (idAba === 'aba-simulador') await ctrlSimulador.atualizarTela();
+            if (idAba === 'aba-logs') await ctrlLogs.atualizarTela();
         };
 
         const atualizarTudo = async () => {
@@ -195,14 +240,17 @@ async function inicializarSistemaCompleto() {
         await ctrlRelatorios.inicializar();
         ctrlTabelas = new ControladorTabelas(repoProdutos, repoConfiguracoes);
         ctrlSimulador = new ControladorSimulador(repoProdutos, repoClientes, repoConfiguracoes, repoOrcamentos);
+        ctrlLogs = new ControladorLogs(repoLogsSistema);
 
         await ctrlGestao.inicializar();
         await ctrlTabelas.inicializar();
         await ctrlSimulador.inicializar();
+        await ctrlLogs.inicializar();
 
         // Purga automática em segundo plano de orçamentos expirados há mais de 30 dias
         setTimeout(() => {
             repoOrcamentos.purgarExpirados(30);
+            repoLogsSistema.purgarAntigos(5);
         }, 3000);
 
 
@@ -212,12 +260,14 @@ async function inicializarSistemaCompleto() {
 
         document.getElementById('btn-sair-sistema')?.addEventListener('click', async () => {
             if (confirm("Deseja sair do sistema?")) {
+                await logSistema.info(CATEGORIAS_LOG.SISTEMA, "LOGOUT", "Usuário saiu do sistema");
                 await purgarCacheDoNavegador();
                 await AutenticacaoServico.sair();
             }
         });
 
     } catch (erro) {
+        await logSistema.erro(CATEGORIAS_LOG.SISTEMA, 'INICIALIZAR_SISTEMA', erro);
         console.error("Erro ao carregar dados:", erro);
         alert(`Erro ao conectar aos dados: ${erro.message}`);
     }
@@ -232,6 +282,7 @@ function atualizarBadgesVersao() {
 
 async function verificarSeguranca() {
     atualizarBadgesVersao();
+    configurarLogsGlobais();
     ModoHomologacao.inicializarTela();
     const telaLogin = document.getElementById('tela-login-bloqueio');
     const appAutenticada = document.getElementById('aplicacao-autenticada');
@@ -257,12 +308,15 @@ async function verificarSeguranca() {
 
             try {
                 await purgarCacheDoNavegador();
-                await AutenticacaoServico.entrar(email, senha);
+                const userLogado = await AutenticacaoServico.entrar(email, senha);
+                usuarioEmailSessao = userLogado?.email || email;
+                await logSistema.info(CATEGORIAS_LOG.SISTEMA, 'LOGIN', 'Login realizado com sucesso');
                 telaLogin.style.display = 'none';
                 appAutenticada.style.display = 'block';
                 ModoHomologacao.habilitarControlesAutenticados();
                 await inicializarSistemaCompleto();
             } catch (err) {
+                await logSistema.aviso(CATEGORIAS_LOG.SISTEMA, 'LOGIN_FALHA', 'Tentativa de login falhou', { emailTentativa: email, erro: err?.message });
                 msgErro.innerText = "E-mail ou senha incorretos.";
                 msgErro.style.display = 'block';
                 btn.disabled = false;
@@ -270,6 +324,8 @@ async function verificarSeguranca() {
             }
         });
     } else {
+        usuarioEmailSessao = usuario.email || 'autenticado';
+        logSistema.info(CATEGORIAS_LOG.SISTEMA, 'SESSAO_RETOMADA', 'Sessão autenticada retomada');
         telaLogin.style.display = 'none';
         appAutenticada.style.display = 'block';
         ModoHomologacao.habilitarControlesAutenticados();

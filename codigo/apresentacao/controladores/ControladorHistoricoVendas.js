@@ -1,4 +1,5 @@
 import { TelaHistoricoVendas } from '../telas/TelaHistoricoVendas.js';
+import { logSistema, CATEGORIAS_LOG } from '../../utilitarios/RegistradorLog.js';
 
 export class ControladorHistoricoVendas {
     constructor(repositorioVendas, repositorioClientes, casoDeUsoEstornarVenda, aoCorrigirVenda, aoAtualizarDados) {
@@ -116,11 +117,16 @@ export class ControladorHistoricoVendas {
                 btn.innerText = "Cancelando...";
 
                 try {
-                    await this.casoDeUsoEstornarVenda.executar({ vendaId });
+                    const resEstorno = await this.casoDeUsoEstornarVenda.executar({ vendaId });
+                    await logSistema.info(CATEGORIAS_LOG.VENDA, 'CANCELAR_VENDA', 'Venda cancelada e estornada', {
+                        vendaId,
+                        valorTotal: resEstorno?.valorTotal
+                    });
                     alert("✅ Venda cancelada com sucesso!");
                     await this.atualizarTela();
                     if (this.aoAtualizarDados) await this.aoAtualizarDados();
                 } catch (err) {
+                    await logSistema.erro(CATEGORIAS_LOG.VENDA, 'CANCELAR_VENDA', err, { vendaId });
                     alert(`Erro ao cancelar venda: ${err.message}`);
                     btn.disabled = false;
                     btn.innerText = "❌ Cancelar";
@@ -140,11 +146,13 @@ export class ControladorHistoricoVendas {
 
                 try {
                     const res = await this.casoDeUsoEstornarVenda.executar({ vendaId });
+                    await logSistema.info(CATEGORIAS_LOG.VENDA, 'ESTORNAR_CORRECAO', 'Venda estornada para correção', { vendaId });
                     if (this.aoCorrigirVenda) {
                         await this.aoCorrigirVenda(res);
                     }
                     if (this.aoAtualizarDados) await this.aoAtualizarDados();
                 } catch (err) {
+                    await logSistema.erro(CATEGORIAS_LOG.VENDA, 'ESTORNAR_CORRECAO', err, { vendaId });
                     alert(`Erro ao carregar para correção: ${err.message}`);
                     btn.disabled = false;
                     btn.innerText = "✏️ Corrigir";

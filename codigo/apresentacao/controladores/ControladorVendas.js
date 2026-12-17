@@ -2,6 +2,7 @@ import { TelaVendas } from '../telas/TelaVendas.js';
 import { Cliente } from '../../dominio/Cliente.js';
 import { ModalRevisao } from '../componentes/ModalRevisao.js';
 import { GeradorPixClipboard } from '../../utilitarios/GeradorPixClipboard.js';
+import { logSistema, CATEGORIAS_LOG } from '../../utilitarios/RegistradorLog.js';
 
 function normalizar(texto) {
     return (texto || '')
@@ -195,19 +196,35 @@ export class ControladorVendas {
                 : `Desconto de R$ ${descontoEmReais.toFixed(2)}`;
         }
 
-        await this.casoDeUsoRegistrarVenda.executar({
-            clienteId: clienteId || null,
-            tipoPagamento: tipoPagamento,
-            origem: 'MANUAL',
-            dataHora: this.construirDataHoraISO(),
-            desconto: descontoEmReais,
-            observacao: observacao,
-            itens: this.carrinho.map(i => ({
-                produtoId: i.produtoId,
-                quantidade: i.quantidade,
-                precoVendaPersonalizado: i.precoUnitario
-            }))
-        });
+        const qtdItensCarrinho = this.carrinho.length;
+        try {
+            const resVenda = await this.casoDeUsoRegistrarVenda.executar({
+                clienteId: clienteId || null,
+                tipoPagamento: tipoPagamento,
+                origem: 'MANUAL',
+                dataHora: this.construirDataHoraISO(),
+                desconto: descontoEmReais,
+                observacao: observacao,
+                itens: this.carrinho.map(i => ({
+                    produtoId: i.produtoId,
+                    quantidade: i.quantidade,
+                    precoVendaPersonalizado: i.precoUnitario
+                }))
+            });
+            await logSistema.info(CATEGORIAS_LOG.VENDA, 'REGISTRAR_VENDA', 'Venda registrada com sucesso', {
+                vendaId: resVenda?.venda?.id,
+                tipoPagamento,
+                valorTotal: resVenda?.venda?.valorTotal,
+                desconto: descontoEmReais,
+                qtdItens: qtdItensCarrinho
+            });
+        } catch (erro) {
+            await logSistema.erro(CATEGORIAS_LOG.VENDA, 'REGISTRAR_VENDA', erro, {
+                tipoPagamento,
+                qtdItens: qtdItensCarrinho
+            });
+            throw erro;
+        }
 
         this.carrinho = [];
         this.valorDescontoDigitado = 0;
@@ -774,13 +791,23 @@ export class ControladorVendas {
                 localStorage.setItem('cacau_chave_gemini', inf.trim());
             }
 
+            const metaFoto = {
+                tipoArquivo: arquivo.type || 'desconhecido',
+                tamanhoKb: Math.round((arquivo.size || 0) / 1024)
+            };
             try {
                 const { LerFolhaComIA } = await import('../../casos-de-uso/LerFolhaComIA.js');
                 const leitor = new LerFolhaComIA(localStorage.getItem('cacau_chave_gemini'));
+                await logSistema.info(CATEGORIAS_LOG.IA_FOLHA, 'INICIAR_LEITURA', 'Iniciando leitura de folha com IA', metaFoto);
                 alert("Processando folha de vendas com IA...");
                 const dados = await leitor.processarImagemFolha(arquivo);
+                await logSistema.info(CATEGORIAS_LOG.IA_FOLHA, 'CONCLUIR_LEITURA', 'Leitura por IA concluída', {
+                    ...metaFoto,
+                    itensDetectados: Array.isArray(dados) ? dados.length : 0
+                });
                 modalRevisao.abrirComDados(dados);
             } catch (err) {
+                await logSistema.erro(CATEGORIAS_LOG.IA_FOLHA, 'ERRO_LEITURA', err, metaFoto);
                 alert(`Erro na leitura: ${err.message}`);
             }
         };

@@ -1,5 +1,6 @@
 import { TelaClientes } from '../telas/TelaClientes.js';
 import { Cliente } from '../../dominio/Cliente.js';
+import { logSistema, CATEGORIAS_LOG } from '../../utilitarios/RegistradorLog.js';
 
 // Normalizador para busca sem acentos
 function normalizar(texto) {
@@ -159,10 +160,12 @@ export class ControladorClientes {
                 if (confirm(`Tem certeza que deseja remover "${nome}" do cadastro?`)) {
                     try {
                         await this.repositorioClientes.remover(id);
+                        await logSistema.info(CATEGORIAS_LOG.CADASTRO, 'EXCLUIR_CLIENTE', `Cliente removido: ${nome}`, { clienteId: id });
                         alert(`Cliente "${nome}" removido com sucesso.`);
                         await this.atualizarTela();
                         if (this.aoAtualizarDados) await this.aoAtualizarDados();
                     } catch (erro) {
+                        await logSistema.erro(CATEGORIAS_LOG.CADASTRO, 'EXCLUIR_CLIENTE', erro, { clienteId: id });
                         alert(`Erro ao remover: ${erro.message}`);
                     }
                 }
@@ -232,11 +235,16 @@ export class ControladorClientes {
                 });
 
                 await this.repositorioClientes.salvarCliente(clienteParaSalvar);
+                await logSistema.info(CATEGORIAS_LOG.CADASTRO, idExistente ? 'EDITAR_CLIENTE' : 'CRIAR_CLIENTE', `Cliente salvo: ${clienteParaSalvar.nome}`, {
+                    clienteId: clienteParaSalvar.id,
+                    canal: clienteParaSalvar.canalPreferencial
+                });
                 modal?.classList.remove('aberto');
                 alert(`Cliente "${clienteParaSalvar.nome}" salvo com sucesso!`);
                 await this.atualizarTela();
                 if (this.aoAtualizarDados) await this.aoAtualizarDados();
             } catch (erro) {
+                await logSistema.erro(CATEGORIAS_LOG.CADASTRO, 'SALVAR_CLIENTE', erro, { nome });
                 alert(`Erro: ${erro.message}`);
             } finally {
                 if (btnSalvar) {

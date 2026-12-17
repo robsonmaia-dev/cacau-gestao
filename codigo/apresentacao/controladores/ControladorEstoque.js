@@ -1,5 +1,6 @@
 import { TelaEstoque } from '../telas/TelaEstoque.js';
 import { Produto } from '../../dominio/Produto.js';
+import { logSistema, CATEGORIAS_LOG } from '../../utilitarios/RegistradorLog.js';
 
 // Normalizador de texto para busca sem acentos
 function normalizar(texto) {
@@ -157,10 +158,12 @@ export class ControladorEstoque {
                 if (confirm(mensagemAviso)) {
                     try {
                         await this.repositorioProdutos.remover(id);
+                        await logSistema.info(CATEGORIAS_LOG.CADASTRO, 'EXCLUIR_PRODUTO', `Produto excluído: ${nome}`, { produtoId: id });
                         alert(`Produto "${nome}" excluído com sucesso!`);
                         await this.atualizarTela();
                         if (this.aoAtualizarDados) await this.aoAtualizarDados();
                     } catch (erro) {
+                        await logSistema.erro(CATEGORIAS_LOG.CADASTRO, 'EXCLUIR_PRODUTO', erro, { produtoId: id });
                         alert(`Erro ao excluir: ${erro.message}`);
                     }
                 }
@@ -220,11 +223,16 @@ export class ControladorEstoque {
                 });
 
                 await this.repositorioProdutos.salvarProduto(produtoParaGravar);
+                await logSistema.info(CATEGORIAS_LOG.CADASTRO, idExistente ? 'EDITAR_PRODUTO' : 'CRIAR_PRODUTO', `Produto salvo: ${produtoParaGravar.nome}`, {
+                    produtoId: produtoParaGravar.id,
+                    precoVenda: produtoParaGravar.precoVenda
+                });
                 this.alternarModal('modal-produto', false);
                 alert(`Produto "${produtoParaGravar.nome}" salvo com sucesso!`);
                 await this.atualizarTela();
                 if (this.aoAtualizarDados) await this.aoAtualizarDados();
             } catch (erro) {
+                await logSistema.erro(CATEGORIAS_LOG.CADASTRO, 'SALVAR_PRODUTO', erro, { nome });
                 alert(`Erro: ${erro.message}`);
             } finally {
                 if (btnSalvar) {
@@ -244,11 +252,16 @@ export class ControladorEstoque {
             }
 
             try {
-                await this.casoDeUsoComprarEstoque.executar({
+                const resCompra = await this.casoDeUsoComprarEstoque.executar({
                     produtoId: document.getElementById('campo-compra-produto').value,
                     quantidade: document.getElementById('campo-compra-qtd').value,
                     precoCustoUnitario: document.getElementById('campo-compra-custo').value,
                     dataValidade: document.getElementById('campo-compra-validade').value
+                });
+                await logSistema.info(CATEGORIAS_LOG.CADASTRO, 'COMPRAR_ESTOQUE', resCompra.mensagem, {
+                    produtoId: resCompra?.loteCriado?.produtoId,
+                    loteId: resCompra?.loteCriado?.id,
+                    quantidade: resCompra?.loteCriado?.quantidadeInicial
                 });
 
                 this.alternarModal('modal-compra', false);
@@ -256,6 +269,7 @@ export class ControladorEstoque {
                 await this.atualizarTela();
                 if (this.aoAtualizarDados) await this.aoAtualizarDados();
             } catch (erro) {
+                await logSistema.erro(CATEGORIAS_LOG.CADASTRO, 'COMPRAR_ESTOQUE', erro);
                 alert(`Erro: ${erro.message}`);
             } finally {
                 if (btnSubmeter) {

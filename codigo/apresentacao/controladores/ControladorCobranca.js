@@ -1,5 +1,6 @@
 import { TelaCobranca } from '../telas/TelaCobranca.js';
 import { GeradorPixClipboard } from '../../utilitarios/GeradorPixClipboard.js';
+import { logSistema, CATEGORIAS_LOG } from '../../utilitarios/RegistradorLog.js';
 import {
     CalculadoraCobranca,
     adicionarDiasYYYYMMDD,
@@ -251,6 +252,11 @@ export class ControladorCobranca {
                         textoPlano: resultado.mensagemTexto,
                         textoHtml: textoHtml
                     });
+                    await logSistema.info(CATEGORIAS_LOG.COBRANCA, 'GERAR_COBRANCA', `Cobrança gerada para ${cliente.nome}`, {
+                        clienteId,
+                        valorPendente: resultado.valorPendente,
+                        canal: resultado.canal
+                    });
 
                     btn.innerText = "✅ Copiado!";
                     setTimeout(() => {
@@ -272,6 +278,7 @@ export class ControladorCobranca {
                         }
                     }
                 } catch (erro) {
+                    await logSistema.erro(CATEGORIAS_LOG.COBRANCA, 'GERAR_COBRANCA', erro, { clienteId });
                     alert(`Erro ao preparar cobrança: ${erro.message}`);
                     btn.innerText = textoOriginal;
                     btn.disabled = false;
@@ -376,6 +383,10 @@ export class ControladorCobranca {
                 dataUltimoFechamento: this.dataUltimoFechamento,
                 dataFechamentoAtual: this.dataFechamentoAtual
             });
+            await logSistema.info(CATEGORIAS_LOG.COBRANCA, 'ENCERRAR_FECHAMENTO', 'Fechamento mensal encerrado', {
+                dataUltimoFechamento: this.dataUltimoFechamento,
+                dataFechamentoAtual: this.dataFechamentoAtual
+            });
 
             alert(`🔒 Ciclo encerrado até ${formatarDataBR(this.dataUltimoFechamento)}! Próximo período inicia em ${formatarDataBR(diaSeguinte)}.`);
             await this.atualizarTela();
@@ -434,11 +445,18 @@ export class ControladorCobranca {
                     observacao: "Acerto pelo painel de cobrança"
                 });
 
+                await logSistema.info(CATEGORIAS_LOG.PAGAMENTO, 'REGISTRAR_PAGAMENTO', res.mensagem, {
+                    clienteId,
+                    valorPago: res.valorPago,
+                    metodo,
+                    saldoRestante: res.saldoRestante
+                });
                 document.getElementById('modal-pagamento-cobranca').classList.remove('aberto');
                 alert(res.mensagem);
                 await this.atualizarTela();
                 if (this.aoAtualizarDados) await this.aoAtualizarDados();
             } catch (erro) {
+                await logSistema.erro(CATEGORIAS_LOG.PAGAMENTO, 'REGISTRAR_PAGAMENTO', erro, { clienteId, valor, metodo });
                 alert(`Erro: ${erro.message}`);
             } finally {
                 if (btnConfirmar) {
