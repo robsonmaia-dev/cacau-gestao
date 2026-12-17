@@ -150,23 +150,29 @@ export class TelaVendas {
 
             <!-- 3. RODAPÉ DA TELA: LEITURA POR FOTO / IA -->
             <div class="cartao" style="background: #FAF6F0; border: 1px dashed var(--cor-secundaria); padding: 14px;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px;">
                     <div>
                         <div style="font-weight: 700; color: var(--cor-primaria); font-size: 0.85rem;">📸 Ler Folha de Vendas com IA</div>
-                        <div style="font-size: 0.7rem; color: var(--cor-texto-suave);">Digitalize a folha de consumo em papel automaticamente.</div>
+                        <div style="font-size: 0.7rem; color: var(--cor-texto-suave);">Digitalize a folha impressa com Gemini 4 Hydrogen.</div>
                     </div>
+                    <button type="button" id="btn-config-chave-gemini"
+                        style="background: #FFF; border: 1px solid var(--cor-borda); border-radius: 6px; padding: 5px 8px; font-size: 0.72rem; cursor: pointer; color: var(--cor-primaria); font-weight: 700; white-space: nowrap;">
+                        🔑 Chave IA
+                    </button>
                 </div>
 
                 <div style="display: flex; gap: 8px;">
-                    <label class="botao botao-secundario" style="flex: 1; height: 38px; font-size: 0.78rem; cursor: pointer;">
+                    <label id="lbl-foto-camera" class="botao botao-secundario" style="flex: 1; height: 38px; font-size: 0.78rem; cursor: pointer;">
                         📷 Tirar Foto
                         <input type="file" id="input-foto-camera" accept="image/*" capture="environment" style="display: none;">
                     </label>
-                    <label class="botao botao-suave" style="flex: 1; height: 38px; font-size: 0.78rem; cursor: pointer; border: 1px solid var(--cor-borda);">
+                    <label id="lbl-foto-arquivo" class="botao botao-suave" style="flex: 1; height: 38px; font-size: 0.78rem; cursor: pointer; border: 1px solid var(--cor-borda);">
                         📁 Galeria
                         <input type="file" id="input-foto-arquivo" accept="image/*" style="display: none;">
                     </label>
                 </div>
+
+                <div id="status-leitura-ia" style="display: none; margin-top: 8px; padding: 8px 10px; border-radius: 6px; background: #FFF; border: 1px solid var(--cor-secundaria); font-size: 0.78rem; color: var(--cor-primaria); font-weight: 700; text-align: center;"></div>
             </div>
 
             <!-- MODAL: CHECKOUT PIX PRESENCIAL (QR CODE NA HORA) -->

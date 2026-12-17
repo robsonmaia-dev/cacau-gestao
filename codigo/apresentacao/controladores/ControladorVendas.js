@@ -768,47 +768,87 @@ export class ControladorVendas {
         const modalRevisao = new ModalRevisao({
             produtos: this.produtos,
             clientes: this.clientes,
-            aoConfirmarLote: async (loteFinal) => {
-                for (const item of loteFinal) {
-                    await this.casoDeUsoRegistrarVenda.executar({
-                        clienteId: item.clienteId,
-                        tipoPagamento: 'A_PRAZO',
-                        origem: 'IA_IMAGEM',
-                        itens: [{ produtoId: item.produtoId, quantidade: item.quantidade }]
+            aoConfirmarLote: async (vendasAgrupadas, qtdLinhasOriginais) => {
+                try {
+                    const dataVendaISO = this.construirDataHoraISO();
+                    for (const grupo of vendasAgrupadas) {
+                        await this.casoDeUsoRegistrarVenda.executar({
+                            clienteId: grupo.clienteId,
+                            tipoPagamento: grupo.tipoPagamento,
+                            origem: 'IA_IMAGEM',
+                            dataHora: dataVendaISO,
+                            itens: grupo.itens
+                        });
+                    }
+                    await logSistema.info(CATEGORIAS_LOG.IA_FOLHA, 'CONFIRMAR_LOTE_IA', 'Lote da folha IA gravado com sucesso', {
+                        qtdVendasGeradas: vendasAgrupadas.length,
+                        qtdLinhasOriginais
                     });
+                    await this.atualizarTela();
+                    if (this.aoFinalizarVenda) await this.aoFinalizarVenda();
+                } catch (erro) {
+                    await logSistema.erro(CATEGORIAS_LOG.IA_FOLHA, 'CONFIRMAR_LOTE_IA', erro, {
+                        qtdVendasPrevistas: vendasAgrupadas.length
+                    });
+                    throw erro;
                 }
-                await this.atualizarTela();
-                if (this.aoFinalizarVenda) await this.aoFinalizarVenda();
+            }
+        });
+
+        document.getElementById('btn-config-chave-gemini')?.addEventListener('click', () => {
+            const atual = localStorage.getItem('cacau_chave_gemini') || '';
+            const nova = prompt(
+                'Cole sua chave da API do Google Gemini (deixe vazio e cancele para manter a atual):',
+                atual
+            );
+            if (nova === null) return;
+            const limpa = nova.trim();
+            if (limpa) {
+                localStorage.setItem('cacau_chave_gemini', limpa);
+                alert('🔑 Chave do Gemini salva neste aparelho!');
+            } else {
+                localStorage.removeItem('cacau_chave_gemini');
+                alert('Chave do Gemini removida deste aparelho.');
             }
         });
 
         const processarImagem = async (arquivo) => {
             if (!arquivo) return;
-            const chave = localStorage.getItem('cacau_chave_gemini');
+            let chave = localStorage.getItem('cacau_chave_gemini');
             if (!chave) {
                 const inf = prompt("Cole sua chave gratuita da API do Gemini:");
-                if (!inf) return;
-                localStorage.setItem('cacau_chave_gemini', inf.trim());
+                if (!inf || !inf.trim()) return;
+                chave = inf.trim();
+                localStorage.setItem('cacau_chave_gemini', chave);
             }
 
-            const metaFoto = {
-                tipoArquivo: arquivo.type || 'desconhecido',
-                tamanhoKb: Math.round((arquivo.size || 0) / 1024)
-            };
+            const statusEl = document.getElementById('status-leitura-ia');
+            const inputCam = document.getElementById('input-foto-camera');
+            const inputArq = document.getElementById('input-foto-arquivo');
+            if (statusEl) {
+                statusEl.innerText = '⏳ Comprimindo imagem e lendo folha com Gemini 4 Hydrogen...';
+                statusEl.style.display = 'block';
+            }
+            if (inputCam) inputCam.disabled = true;
+            if (inputArq) inputArq.disabled = true;
+
             try {
                 const { LerFolhaComIA } = await import('../../casos-de-uso/LerFolhaComIA.js');
-                const leitor = new LerFolhaComIA(localStorage.getItem('cacau_chave_gemini'));
-                await logSistema.info(CATEGORIAS_LOG.IA_FOLHA, 'INICIAR_LEITURA', 'Iniciando leitura de folha com IA', metaFoto);
-                alert("Processando folha de vendas com IA...");
-                const dados = await leitor.processarImagemFolha(arquivo);
-                await logSistema.info(CATEGORIAS_LOG.IA_FOLHA, 'CONCLUIR_LEITURA', 'Leitura por IA concluída', {
-                    ...metaFoto,
-                    itensDetectados: Array.isArray(dados) ? dados.length : 0
+                const leitor = new LerFolhaComIA(chave);
+                const dados = await leitor.processarImagemFolha(arquivo, {
+                    produtos: this.produtos,
+                    clientes: this.clientes
                 });
-                modalRevisao.abrirComDados(dados);
+                modalRevisao.abrirComDados(dados, {
+                    produtos: this.produtos,
+                    clientes: this.clientes
+                });
             } catch (err) {
-                await logSistema.erro(CATEGORIAS_LOG.IA_FOLHA, 'ERRO_LEITURA', err, metaFoto);
                 alert(`Erro na leitura: ${err.message}`);
+            } finally {
+                if (statusEl) statusEl.style.display = 'none';
+                if (inputCam) inputCam.disabled = false;
+                if (inputArq) inputArq.disabled = false;
             }
         };
 
